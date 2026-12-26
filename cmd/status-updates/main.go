@@ -24,7 +24,7 @@ func main() {
 
 	config.Conf = conf
 	logger, _ := zap.NewProduction()
-	defer logger.Sync()
+	defer func() { _ = logger.Sync() }()
 
 	if err := db.InitDB(); err != nil {
 		logger.Fatal("Failed to initialize database", zap.Error(err))

@@ -1,32 +1,32 @@
 # Build container
-FROM golang:alpine AS builder
+FROM golang:1.26 AS builder
 
-RUN apk update && apk upgrade && apk add git zlib-dev gcc musl-dev
+WORKDIR /build
+COPY go.mod go.sum ./
 
-COPY . /go/src/github.com/TicketsBot-cloud/status-updates
-WORKDIR /go/src/github.com/TicketsBot-cloud/status-updates
-
-RUN set -Eeux && \
+RUN set -eux && \
     go mod download && \
     go mod verify
 
-RUN GOOS=linux GOARCH=amd64 \
+COPY . .
+
+RUN set -eux && \
+    CGO_ENABLED=0 GOOS=linux GOARCH=amd64 \
     go build \
     -tags=jsoniter \
     -trimpath \
     -o main cmd/status-updates/main.go
 
 # Prod container
-FROM alpine:latest
+FROM alpine:3.25
 
-RUN apk update && apk upgrade && apk add curl
+RUN set -eux && \
+    apk --no-cache upgrade && \
+    adduser -D -H -u 1000 container
 
-COPY --from=builder /go/src/github.com/TicketsBot-cloud/status-updates/main /srv/status-updates/main
+COPY --from=builder /build/main /srv/status-updates/main
 
-RUN chmod +x /srv/status-updates/main
-
-RUN adduser container --disabled-password --no-create-home
-USER container
+USER 1000
 WORKDIR /srv/status-updates
 
 CMD ["/srv/status-updates/main"]
